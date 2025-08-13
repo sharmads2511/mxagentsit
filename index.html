@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Travel Support</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            font-family: Arial, Helvetica, sans-serif;
+            background: url("https://images.pexels.com/photos/20409358/pexels-photo-20409358.jpeg") center/cover no-repeat;
+            color: #fff
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, .55)
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            max-width: 520px;
+            padding: 40px 30px
+        }
+
+        h1,
+        p,
+        label,
+        select,
+        button {
+            text-align: left
+        }
+
+        select {
+            padding: 6px 8px;
+            margin: 12px 0 18px
+        }
+
+        .langBtn,
+        .authBtn {
+            margin-right: 8px;
+            padding: 8px 16px;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold
+        }
+
+        .langBtn {
+            background: #399e46;
+            color: #fff;
+            opacity: .6
+        }
+
+        .langBtn.active {
+            opacity: 1;
+            background: #ffcc00;
+            color: #000
+        }
+
+        .authBtn {
+            background: #0078d4;
+            color: #fff
+        }
+
+        #status {
+            margin-top: 10px;
+            font-weight: bold
+        }
+    </style>
+</head>
+
+<body>
+    <div class="overlay"></div>
+    <div class="container">
+        <div>
+            <button class="langBtn" id="enBtn" data-lang="en">English</button>
+            <button class="langBtn" id="frBtn" data-lang="fr">Français</button>
+        </div>
+        <h1 id="mainTitle"></h1>
+        <p id="mainText"></p>
+        <label id="brandLabel" for="brandSelect"></label>
+        <select id="brandSelect">
+            <option value="UP">UP</option>
+            <option value="GO">GO</option>
+        </select><br>
+        <button class="authBtn" id="loginBtn"></button>
+        <button class="authBtn" id="logoutBtn" style="display:none;"></button>
+        <div id="status"></div>
+    </div>
+
+    <!-- ======================  MSAL  (updated)  ======================= -->
+    <script src="https://alcdn.msauth.net/browser/2.32.0/js/msal-browser.min.js"></script>
+    <script>
+        /* ---------- Global state for language, brand, and user auth (remains as before) ---------- */
+        let currentLanguage = localStorage.getItem("lang") || "en";
+        let brandValue = localStorage.getItem("brand") || "UP";
+        let userName = "";
+        let userId = "";                      // This value is passed to customContext
+        window.currentLanguage = currentLanguage;      // Needed for lcw()
+
+        /* ---------- UI TEXTS per language (not modified) ---------- */
+        const T = {
+            en: { h: "We help you on every journey", p: "Whatever you travel by, you can count on our support everywhere and anytime.", b: "Brand:", in: "Log in with Microsoft", out: "Sign out", s: "Signed in as " },
+            fr: { h: "Nous vous aidons dans chaque voyage", p: "Quel que soit votre mode de voyage, vous pouvez compter sur notre soutien partout et à tout moment.", b: "Marque :", in: "Se connecter avec Microsoft", out: "Se déconnecter", s: "Connecté : " }
+        };
+
+        function render() {
+            const t = T[currentLanguage];
+            document.getElementById("mainTitle").innerText = t.h;
+            document.getElementById("mainText").innerText = t.p;
+            document.getElementById("brandLabel").innerText = t.b;
+            document.getElementById("loginBtn").innerText = t.in;
+            document.getElementById("logoutBtn").innerText = t.out;
+            document.querySelectorAll(".langBtn").forEach(b => b.classList.toggle("active", b.dataset.lang === currentLanguage));
+            showStatus();
+        }
+
+        /* ---------- Shows signed-in status and toggles login/logout button visibility ---------- */
+        function showStatus() {
+            const st = document.getElementById("status");
+            if (userName) {
+                st.innerText = T[currentLanguage].s + userName;
+                document.getElementById("loginBtn").style.display = "none";
+                document.getElementById("logoutBtn").style.display = "";
+            } else {
+                st.innerText = "";
+                document.getElementById("loginBtn").style.display = "";
+                document.getElementById("logoutBtn").style.display = "none";
+            }
+        }
+        render();
+
+
+        /* ---------- Event handlers: language and brand switch ---------- */
+        document.getElementById("enBtn").onclick = () => { localStorage.setItem("lang", "en"); location.reload(); }
+        document.getElementById("frBtn").onclick = () => { localStorage.setItem("lang", "fr"); location.reload(); }
+        document.getElementById("brandSelect").value = brandValue;
+        document.getElementById("brandSelect").addEventListener("change", e => { localStorage.setItem("brand", e.target.value); location.reload(); });
+
+        /* ---------- Build custom context object for chat widget ---------- */
+        function buildContext() {
+            const ctx = {
+                UserLanguage: { value: (localStorage.getItem("lang") === "fr" ? "French" : "English"), isDisplayable: true },
+                Brand: { value: localStorage.getItem("brand"), isDisplayable: true }
+            };
+            return ctx;
+        }
+    </script>
+    <!-- ===================  /MSAL  =================== -->
+
+
+    <script>
+        /* ---------- Event: fires when live chat is ready. Automatically starts chat session with custom context ---------- */
+        // window.addEventListener("lcw:ready", function () { 
+        // try { Microsoft.Omnichannel.LiveChatWidget.SDK.closeChat(); } catch (e) { }
+        // Microsoft.Omnichannel.LiveChatWidget.SDK.startChat({
+        //     inNewWindow: false,
+        //     customContext: buildContext()
+        // });
+        // });
+
+        window.addEventListener("lcw:ready", function handleLivechatReadyEvent() {
+            Microsoft.Omnichannel.LiveChatWidget.SDK.setContextProvider(buildContext);
+        });
+
+        window.addEventListener("lcw:error", function handleLivechatErrorEvent(errorEvent) {
+            console.log(errorEvent);
+        });
+
+    </script>
+
+    <script>
+        // Chat styling and localization configuration for LCW (Live Chat Widget)
+        function lcw() {
+            return {
+                styleProps: {
+                    generalStyles: {
+                        // width: "400px",
+                        // height: "500px",
+                        borderRadius: "10px 10px 10px 10px", // To set the border radius of chatbot widget
+                    }
+                },
+                headerProps: {
+                    styleProps: {
+                        generalStyleProps: { //Overall styles of the Header component, including the container
+                            borderRadius: "10px 10px 0 0"
+                        }
+                    }
+                },
+                chatButtonProps: {
+                    controlProps: {
+                        hideChatTextContainer: true //To hide the text container (containing title and subtitle) on the chat button
+                    },
+                    styleProps: {
+                        generalStyleProps: { //Overall styles of the ChatButton component, including the container
+                            minWidth: "60px",
+                            width: "60px",
+                            height: "60px"
+                        }
+                    }
+                },
+                webChatContainerProps: {
+                    // adaptiveCardStyles: { //Sets certain style options of adaptive cards rendered inside WebChat.
+                    //   background: "white",
+                    //   color: "white",
+                    //   anchorColor: "blue"
+                    // },
+                    webChatStyles: { //The set of styles exposed by the WebChat component
+                        avatarSize: 0,
+                        // suggestedActionBackgroundColor: "black",
+                        // suggestedActionBorderColor: "black",
+                        // anchorColor: "#00B140",
+                        // linkTextColor: "#00B140"
+
+                    },
+                    renderingMiddlewareProps: {
+                        disableAvatarMiddleware: true, //Whether to disable the use of AvatarMiddleware
+                        avatarTextStyleProps: {
+                            display: "none" //Styles for the agent side initials
+                        }
+
+                    }
+                },
+
+                footerProps: {
+                    controlProps: {
+                        hideEmailTranscriptButton: false, //To hide the email transcript button on the footer
+                        hideAudioNotificationButton: true, //To hide the audio notification button on the footer
+                        rightGroup: { //Additional custom components to be added on the right side of the footer (left of the default sub-components)
+                            children: ["© Microsoft 2023"
+
+                            ]
+                        }
+                    },
+                }
+            }
+        }
+    </script>
+
+
+    <script>
+        // Example condition — use your real logic here
+        var ctx = buildContext();
+
+        const script = document.createElement("script");
+        script.id = "Microsoft_Omnichannel_LCWidget";
+        script.src = "https://oc-cdn-public.azureedge.net/livechatwidget/scripts/LiveChatBootstrapper.js";
+        script.setAttribute("data-app-id", (ctx.UserLanguage.value !== "" && ctx.UserLanguage.value === "English")
+            ? "764e373e-9cb0-41d3-9c48-d50268980a53"  // anonymous english app ID
+            : "8920b330-8ea6-449f-8fb8-a9af2d914f6d"); // anonymous french app ID
+        script.setAttribute("data-lcw-version", "prod");
+        script.setAttribute("data-org-id", "9092aadf-e11e-4559-9fa0-ee7e00089b8e");
+        script.setAttribute("data-org-url", "https://m-9092aadf-e11e-4559-9fa0-ee7e00089b8e.ca.omnichannelengagementhub.com");
+        script.setAttribute("data-customization-callback", "lcw");
+        script.setAttribute("data-hide-minimize-button", "true");
+        //script.setAttribute("data-hide-chat-button", "true");
+        script.async = true;
+        //data-hide-minimize-button="true"
+
+        document.body.appendChild(script);
+    </script>
+
+</body>
+
+</html>
